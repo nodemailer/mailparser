@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.15.1](https://github.com/nodemailer/mailparser/compare/v3.15.0...v3.15.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* count HTML nesting depth with the parser that builds the document ([9b029e9](https://github.com/nodemailer/mailparser/commit/9b029e946a3faff084dbd4191ae1e9d8697d519b))
+* update dependencies ([88cce43](https://github.com/nodemailer/mailparser/commit/88cce43c1713de3bb0b60f06b33cdb49f858195b))
+
 ## [3.15.0](https://github.com/nodemailer/mailparser/compare/v3.14.5...v3.15.0) (2026-11-20)
 
 
