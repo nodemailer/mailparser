@@ -98,7 +98,7 @@
         "htmlparser2": "10.1.0",
         "libmime": "5.6.5",
         "linkify-it": "6.1.0",
-        "nodemailer": "10.6.1",
+        "nodemailer": "10.6.2",
         "punycode.js": "2.3.1",
         "tlds": "1.261.0"
     },
