@@ -2,6 +2,7 @@ import { describe, it, test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { simpleParser, MailParser } from '../src/index.js';
 import { Readable } from 'node:stream';
+import { parseDocument } from 'htmlparser2';
 
 // a 1x1 PNG, only the content type matters for cid: inlining
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -229,6 +230,149 @@ test('Deeply nested HTML is not converted to text but the message still parses',
             });
         });
     });
+});
+
+test('Markup that nests without looking nested is not converted to text', async (t: TestContext) => {
+    // The depth check used to count tags by rules of its own, and each of these shapes nests
+    // in htmlparser2 while those rules counted nothing: an <li> is only closed by a sibling
+    // <li> that follows it directly, so alternating it with <p> opens two levels per pair,
+    // and an end tag the parser does not match (its name is "b.x") closes nothing. 60k
+    // <li><p> pairs, 410 KB, took 1.8 s to convert
+    let shapes: { [name: string]: string } = {
+        'li and p': '<li><p>'.repeat(60000) + 'deep',
+        'dd and div': '<dd><div>'.repeat(60000) + 'deep',
+        'td and span': '<table><tr>' + '<td><span>'.repeat(60000) + 'deep',
+        'end tag of another name': '<b></b.x>'.repeat(60000) + 'deep',
+        'end tag in a comment': '<b><!-- </b> -->'.repeat(60000) + 'deep'
+    };
+    for (let [name, html] of Object.entries(shapes)) {
+        let start = Date.now();
+        // eslint-disable-next-line no-await-in-loop
+        let mail: any = await simpleParser('Subject: nested\r\nContent-Type: text/html\r\n\r\n' + html);
+        let elapsed = Date.now() - start;
+        t.assert.ok(elapsed < 1000, `${name} took ${elapsed}ms`);
+        t.assert.ok(mail.textConversionError instanceof Error, name);
+        t.assert.ok(/nested deeper/.test(mail.textConversionError.message), name);
+        t.assert.strictEqual(mail.text, '', name);
+        t.assert.strictEqual(mail.html, html, name);
+        t.assert.strictEqual(mail.subject, 'nested', name);
+    }
+});
+
+test('HTML is converted to text exactly when the parsed document is within the depth limit', async (t: TestContext) => {
+    // Random tag soup, checked against the document htmlparser2 builds for it: the text
+    // conversion has to be refused when that document is deeper than the limit and at no
+    // other time. Whatever the parser does with a tag, the check must not see it differently
+    // Lehmer generator, the run has to be the same every time
+    let seed = 20261130;
+    let random = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+    };
+    let pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)] as T;
+
+    let units = [
+        '<b>',
+        '<div>',
+        '<span>',
+        '<p>',
+        '<li>',
+        '<td>',
+        '<tr>',
+        '<dd>',
+        '<dt>',
+        '<option>',
+        '<a href=">">',
+        '<font color=red>',
+        '<li><p>',
+        '<dd><div>',
+        '<td><span>',
+        '<p><b>',
+        '<table><tr><td>',
+        '<ul><li>',
+        '<select><optgroup><option>',
+        '</b>',
+        '</div>',
+        '</span>',
+        '</p>',
+        '</li>',
+        '</td>',
+        '</table>',
+        '</b.x>',
+        '</ b>',
+        '</>',
+        '</1>',
+        '<br>',
+        '<img src=x>',
+        '<hr/>',
+        '<div/>',
+        '<b.x>',
+        '<B>',
+        '</B>',
+        '<1b>',
+        '< b>',
+        'text',
+        ' ',
+        '<!-- <b> -->',
+        '<!--> <b>',
+        '<!---> <b>',
+        '<!doctype html>',
+        '<![CDATA[<b>]]>',
+        '<?xml <b> ?>',
+        '<script><b></script>',
+        '<style><b></style>',
+        '<title><b></title>',
+        '<textarea><b></textarea>',
+        '<svg><path/>',
+        '<svg><g>',
+        '</svg>',
+        '<math><mi>',
+        '<b',
+        '<b title="<b>">',
+        "<b title='>'><i>"
+    ];
+
+    let domDepth = (html: string) => {
+        let deepest = 0;
+        let queue: [any, number][] = [[parseDocument(html), 0]];
+        while (queue.length) {
+            let [node, depth] = queue.pop()!;
+            deepest = Math.max(deepest, depth);
+            for (let child of node.children || []) {
+                if (child.type === 'tag' || child.type === 'script' || child.type === 'style') {
+                    queue.push([child, depth + 1]);
+                }
+            }
+        }
+        return deepest;
+    };
+
+    let refused = 0;
+    let converted = 0;
+    for (let i = 0; i < 150; i++) {
+        let html = '';
+        let runs = 1 + Math.floor(random() * 6);
+        for (let run = 0; run < runs; run++) {
+            // one or two units, repeated: enough of them to get near the limit and past it
+            let unit = pick(units) + (random() < 0.5 ? pick(units) : '');
+            html += unit.repeat(1 + Math.floor(random() * 700));
+        }
+
+        let depth = domDepth(html);
+        // eslint-disable-next-line no-await-in-loop
+        let mail: any = await simpleParser('Content-Type: text/html\r\n\r\n' + html);
+        let isRefused = !!mail.textConversionError && /nested deeper/.test(mail.textConversionError.message);
+        t.assert.strictEqual(isRefused, depth > 1000, `depth ${depth}, refused ${isRefused}: ${html.slice(0, 200)}`);
+        if (isRefused) {
+            refused++;
+        } else {
+            converted++;
+            t.assert.ok(!mail.textConversionError, `depth ${depth}: ${mail.textConversionError && mail.textConversionError.message}`);
+        }
+    }
+    // the generator has to land on both sides of the limit for the comparison to mean anything
+    t.assert.ok(refused >= 20, `${refused} refused`);
+    t.assert.ok(converted >= 20, `${converted} converted`);
 });
 
 test('Repeated References headers are collected in linear time', (t: TestContext, done) => {

@@ -30,6 +30,15 @@ module.exports = {
         if (name === 'iconv-lite') {
             return 'minor';
         }
+        // htmlparser2 is the parser html-to-text builds its document with, and the nesting depth
+        // check has to count with that same parser: html-to-text 10 depends on ^10.1.0, so a
+        // newer major here would put a second copy in the tree that parses differently from the
+        // one that does the conversion. 11.0.0 and later are also ESM-only (no `require` export),
+        // which pkg cannot bundle. Follow html-to-text: lift this when it moves to a newer major
+        // that still loads as CommonJS.
+        if (name === 'htmlparser2') {
+            return 'minor';
+        }
         return 'latest';
     }
 };

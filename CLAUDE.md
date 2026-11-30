@@ -97,7 +97,11 @@ grows named runtime exports, so keep `mail-parser.ts`, `simple-parser.ts` and
 - **MIME/header decoding**: `libmime`, `nodemailer/lib/addressparser`
 - **Charset handling**: `libmime` (`createDecodeStream()`, which uses `iconv-lite` and
   `encoding-japanese`); `iconv-lite` is also a devDependency the tests encode fixtures with
-- **HTML**: `html-to-text`, `he`, `linkify-it`, `tlds`
+- **HTML**: `html-to-text`, `htmlparser2`, `he`, `linkify-it`, `tlds`. `htmlparser2` is the parser
+  `html-to-text` builds its document with, and the nesting depth check that runs before a
+  conversion counts with that same parser (`exceedsHtmlNestingDepth()`), never with tag rules
+  of its own. Keep the direct dependency on the version `html-to-text` resolves, so both use
+  one copy
 
 ## Development Commands
 
@@ -134,6 +138,10 @@ npm run update                            # Upgrade dependencies (ncu -u), reins
 - Test inputs are real and adversarial `.eml` files under `test/fixtures/`. When
   fixing a parser bug, add a fixture that reproduces it plus a regression test,
   following the existing `issue-NNN-test.ts` naming for issue-specific cases.
+- `test/hostile-input-test.ts` holds the resource-bound tests (time limits on crafted
+  input). Its depth limit test is differential: seeded random tag soup is parsed with
+  `htmlparser2` and the conversion must be refused exactly when that document is deeper than
+  the limit. Add the units of a new bypass shape to its list instead of a one-off case.
 - The suite is hermetic - no network or external services. CI runs lint (with the
   typecheck), format:check and the suite on Node 20, 22, 24 and latest, plus
   `npm run test:cjs` everywhere but Node 20 (`.github/workflows/test.yml`).

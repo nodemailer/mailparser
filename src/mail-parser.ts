@@ -2,6 +2,7 @@ import mailsplit from '@zone-eu/mailsplit';
 import FlowedDecoder from '@zone-eu/mailsplit/lib/flowed-decoder.js';
 import he from 'he';
 import { htmlToText } from 'html-to-text';
+import { Parser as HtmlParser } from 'htmlparser2';
 import libmime from 'libmime';
 import { LinkifyIt, REBuilder, type Match as LinkifyMatch } from 'linkify-it';
 import addressparser from 'nodemailer/lib/addressparser';
@@ -125,72 +126,30 @@ linkify.add('@', {
 // flattens anything nested deeper than 512 levels.
 const MAX_HTML_NESTING_DEPTH = 1000;
 
-// Elements that never hold content, so a start tag does not open a level
-const HTML_VOID_ELEMENTS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
-
-// Elements the HTML parser closes implicitly when a sibling opens (li after li, td after
-// td, p after p), so an unclosed run of them does not nest. They are left out of the depth
-// count: a report with thousands of unclosed table cells is sloppy but common markup
-const HTML_IMPLIED_END_ELEMENTS = new Set(['p', 'li', 'dt', 'dd', 'option', 'optgroup', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'rt', 'rp']);
-
-function isTagNameChar(code: number): boolean {
-    return (
-        (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a) || (code >= 0x30 && code <= 0x39) || code === 0x2d || code === 0x3a || code === 0x5f
-    );
-}
-
-// Reports whether `html` nests elements deeper than `maxDepth`, in one linear pass that
-// follows what htmlparser2 builds: a start tag opens an element (a trailing "/" does not
-// close it in HTML mode), an end tag closes down to the nearest open element of that name
-// and is ignored otherwise, comments are skipped. Returns as soon as the limit is crossed.
+// Reports whether `html` nests elements deeper than `maxDepth`. The count is taken from
+// htmlparser2 itself, the parser html-to-text builds its document with, so it is the depth
+// of that document by construction: which tags open an element, which are void and which
+// close their siblings is the parser's own decision. A model of those rules kept here
+// counted differently on markup the parser nests (an unclosed <li><p> run, an end tag such
+// as </b.x>), and what it missed was parsed at full cost. No document is built, and the
+// parser is stopped at the first element past the limit, before its stack can grow.
 function exceedsHtmlNestingDepth(html: string, maxDepth: number): boolean {
-    let stack: string[] = [];
-    let open = new Map<string, number>(); // element name -> how many of them are on the stack
-    let len = html.length;
-    let i = html.indexOf('<');
-    while (i >= 0) {
-        let pos = i + 1;
-        if (html.startsWith('!--', pos)) {
-            let end = html.indexOf('-->', pos + 3);
-            i = end < 0 ? -1 : html.indexOf('<', end + 3);
-            continue;
-        }
-        let closing = html.charCodeAt(pos) === 0x2f; // "/"
-        if (closing) {
-            pos++;
-        }
-        let nameStart = pos;
-        while (pos < len && isTagNameChar(html.charCodeAt(pos))) {
-            pos++;
-        }
-        if (pos === nameStart) {
-            // not a tag, "<" is text here
-            i = html.indexOf('<', pos);
-            continue;
-        }
-        let name = html.slice(nameStart, pos).toLowerCase();
-        let end = html.indexOf('>', pos);
-        if (end < 0) {
-            break;
-        }
-        if (!HTML_VOID_ELEMENTS.has(name) && !HTML_IMPLIED_END_ELEMENTS.has(name)) {
-            if (!closing) {
-                stack.push(name);
-                open.set(name, (open.get(name) || 0) + 1);
-                if (stack.length > maxDepth) {
-                    return true;
-                }
-            } else if (open.get(name)) {
-                let popped: string;
-                do {
-                    popped = stack.pop()!;
-                    open.set(popped, open.get(popped)! - 1);
-                } while (popped !== name);
+    let depth = 0;
+    let exceeded = false;
+    const parser = new HtmlParser({
+        onopentag() {
+            if (++depth > maxDepth) {
+                exceeded = true;
+                // nothing is read past this point, end() does not flush a paused parser
+                parser.pause();
             }
+        },
+        onclosetag() {
+            depth--;
         }
-        i = html.indexOf('<', end + 1);
-    }
-    return false;
+    });
+    parser.end(html);
+    return exceeded;
 }
 
 // Charsets a body is never decoded from, matched the way iconv-lite and node-iconv compare names
