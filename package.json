@@ -98,7 +98,7 @@
         "htmlparser2": "10.1.0",
         "libmime": "5.6.5",
         "linkify-it": "6.1.0",
-        "nodemailer": "10.6.3",
+        "nodemailer": "10.6.5",
         "punycode.js": "2.3.1",
         "tlds": "1.261.0"
     },
@@ -106,14 +106,14 @@
         "@types/node": "20.19.43",
         "c8": "12.0.0",
         "eslint": "10.16.0",
-        "eslint-config-prettier": "10.1.9",
+        "eslint-config-prettier": "10.2.0",
         "globals": "17.15.0",
         "iconv": "3.0.1",
         "iconv-lite": "0.7.3",
-        "prettier": "3.10.1",
+        "prettier": "3.10.2",
         "tsx": "4.23.15",
         "typescript": "6.0.3",
-        "typescript-eslint": "8.74.0"
+        "typescript-eslint": "8.75.0"
     },
     "repository": {
         "type": "git",
