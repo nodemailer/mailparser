@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.6](https://github.com/nodemailer/mailparser/compare/v3.15.5...v3.15.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* update dependencies ([7afb392](https://github.com/nodemailer/mailparser/commit/7afb3922fc6a85bf5965a63fbb006c54cea10700))
+
 ## [3.15.5](https://github.com/nodemailer/mailparser/compare/v3.15.4...v3.15.5) (2026-12-13)
 
 
