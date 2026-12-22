@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.8](https://github.com/nodemailer/mailparser/compare/v3.15.7...v3.15.8) (2026-12-22)
+
+
+### Bug Fixes
+
+* update nodemailer to 11.0.1 and parse List headers without its address parser ([88fb519](https://github.com/nodemailer/mailparser/commit/88fb519e047075e44e7313b5ac01756c38246058))
+
 ## [3.15.7](https://github.com/nodemailer/mailparser/compare/v3.15.6...v3.15.7) (2026-12-21)
 
 
