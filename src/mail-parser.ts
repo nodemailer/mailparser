@@ -6,6 +6,7 @@ import { Parser as HtmlParser } from 'htmlparser2';
 import libmime from 'libmime';
 import { LinkifyIt, REBuilder, type Match as LinkifyMatch } from 'linkify-it';
 import addressparser from 'nodemailer/lib/addressparser';
+import { parseListValue } from './list-header.js';
 import { Transform } from 'node:stream';
 import type { TransformCallback } from 'node:stream';
 import tlds from './tlds.cjs';
@@ -691,34 +692,8 @@ class MailParser extends Transform {
             // would replace the prototype of (or shadow) the normalized list object
             return false;
         }
-        let addresses = addressparser(value);
-        let response: ListHeaderEntry = {};
-        let data = addresses
-            .map(address => {
-                if (/^https?:/i.test(address.name)) {
-                    response.url = address.name;
-                } else if (address.name) {
-                    response.name = address.name;
-                }
-                if (/^mailto:/.test(address.address || '')) {
-                    response.mail = address.address!.slice(7);
-                } else if (address.address && address.address.indexOf('@') < 0) {
-                    response.id = address.address;
-                } else if (address.address) {
-                    response.mail = address.address;
-                }
-                if (Object.keys(response).length) {
-                    return response;
-                }
-                return false;
-            })
-            .filter(address => address);
-        if (data.length) {
-            return {
-                [key]: response
-            };
-        }
-        return false;
+        let response = parseListValue(value);
+        return Object.keys(response).length ? { [key]: response } : false;
     }
 
     /**

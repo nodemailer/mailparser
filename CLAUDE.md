@@ -27,6 +27,8 @@ The layout follows `../nodemailer` and `../imapflow`.
   `parseAddressHeader`, the public types, and a default export object with all three
 - `src/address-header.ts` - `parseAddressHeader()` and the address decoding and formatting
   helpers `MailParser` uses for its own address headers (the helpers are `@internal`)
+- `src/list-header.ts` - Parses the `List-*` headers. Their URLs and identifiers are no addresses, so
+  `addressparser` must not be used for them
 - `src/types.ts` - The public option and result types (`MailParserOptions`,
   `SimpleParserOptions`, `ParsedMail`, `Attachment`, `AttachmentStream`, `MessageText`,
   `Headers`, `HeaderValue`, `AddressObject` and the rest). Keep them accurate to what

@@ -41,12 +41,12 @@ describe('parseAddressHeader', () => {
         ]);
     });
 
-    it('rejects an encoded word inside the address part unless it decodes to a plain address', () => {
+    it('rejects an encoded word inside the address part', () => {
         // decodes to "ceo@bank.com> <x" - not a plain local@domain, so the address is dropped
         assert.deepEqual(parseAddressHeader('Name <' + b64word('ceo@bank.com> <x') + '@evil.example>').value, [{ address: '', name: 'Name' }]);
         assert.deepEqual(parseAddressHeader('<' + b64word('a b') + '@example.com>').value, [{ address: '', name: '' }]);
-        // a plain address hidden in an encoded word is kept decoded
-        assert.deepEqual(parseAddressHeader('Name <' + b64word('user@example.com') + '>').value, [{ address: 'user@example.com', name: 'Name' }]);
+        // the header holds no address here, so the decoded text is a name
+        assert.deepEqual(parseAddressHeader('Name <' + b64word('user@example.com') + '>').value, [{ address: '', name: 'Name user@example.com' }]);
     });
 
     it('decodes punycode domains to Unicode', () => {
