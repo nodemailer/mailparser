@@ -602,3 +602,29 @@ test('an RFC 2231 parameter is decoded once however the comments around its name
         t.assert.strictEqual(mail.attachments[0].headers.get('content-disposition').params.filename, once, cases[i]);
     });
 });
+
+test('an attachment without the empty line after its headers is found', async (t: TestContext) => {
+    // mailsplit read the content as more header lines, so the attachment was missing or
+    // empty here while Python and postal-mime showed the file. The headers end at the
+    // first line that can not be a header field
+    let head = 'Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSee attached.\r\n';
+    let part =
+        '--b\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=x.bin\r\n' +
+        'Content-Transfer-Encoding: base64\r\ndGVzdCBhdHRhY2htZW50IGNvbnRlbnQK\r\n';
+    let cases = {
+        'next part follows': head + part + '--b\r\nContent-Type: text/plain\r\n\r\nbye\r\n--b--\r\n',
+        'closing delimiter follows': head + part + '--b--\r\n',
+        'input ends': head + part,
+        'empty line after the content': head + part + '\r\n--b--\r\n',
+        'top level headers without the empty line': 'Content-Type: multipart/mixed; boundary=b\r\n' + part.replace('base64\r\n', 'base64\r\n\r\n') + '--b--\r\n'
+    };
+    let names = Object.keys(cases);
+    let mails: any[] = await Promise.all(Object.values(cases).map(message => simpleParser(message)));
+    mails.forEach((mail, i) => {
+        t.assert.deepStrictEqual(
+            mail.attachments.map((attachment: any) => [attachment.filename, attachment.content.toString()]),
+            [['x.bin', 'test attachment content\n']],
+            names[i]
+        );
+    });
+});
