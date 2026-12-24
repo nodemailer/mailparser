@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.10](https://github.com/nodemailer/mailparser/compare/v3.15.9...v3.15.10) (2026-12-23)
+
+
+### Bug Fixes
+
+* update mailsplit to 5.4.33 to find attachments without the empty line after their headers ([cfe561b](https://github.com/nodemailer/mailparser/commit/cfe561be4eed5124ecf6b6b87d089f24fd3ec46a))
+
 ## [3.15.9](https://github.com/nodemailer/mailparser/compare/v3.15.8...v3.15.9) (2026-12-22)
 
 
