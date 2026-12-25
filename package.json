@@ -80,7 +80,8 @@
         "format": "prettier --write \"**/*.{js,cjs,ts,json,md,yml,yaml}\"",
         "format:check": "prettier --check \"**/*.{js,cjs,ts,json,md,yml,yaml}\"",
         "prepare": "npm run build",
-        "update": "rm -rf node_modules package-lock.json && ncu -u && npm install"
+        "update": "rm -rf node_modules package-lock.json && ncu -u && npm install && npm run check:vendor",
+        "check:vendor": "node scripts/check-vendor-advisories.cjs"
     },
     "author": "Andris Reinman",
     "contributors": [
@@ -94,8 +95,6 @@
     "dependencies": {
         "@zone-eu/mailsplit": "5.4.33",
         "he": "1.2.0",
-        "html-to-text": "10.0.1",
-        "htmlparser2": "10.1.0",
         "libmime": "5.6.5",
         "linkify-it": "6.1.2",
         "nodemailer": "11.1.0",
@@ -105,9 +104,12 @@
     "devDependencies": {
         "@types/node": "20.19.43",
         "c8": "12.0.0",
+        "esbuild": "0.28.2",
         "eslint": "10.17.0",
         "eslint-config-prettier": "10.2.0",
         "globals": "17.15.1",
+        "html-to-text": "10.0.1",
+        "htmlparser2": "10.1.0",
         "iconv": "3.0.1",
         "iconv-lite": "0.7.3",
         "prettier": "3.10.3",
@@ -130,6 +132,7 @@
     },
     "overrides": {
         "glob": "14.0.6",
-        "minimatch": "11.0.8"
+        "minimatch": "11.0.8",
+        "domutils": "4.1.2"
     }
 }

@@ -1,14 +1,13 @@
 import mailsplit from '@zone-eu/mailsplit';
 import FlowedDecoder from '@zone-eu/mailsplit/lib/flowed-decoder.js';
 import he from 'he';
-import { htmlToText } from 'html-to-text';
-import { Parser as HtmlParser } from 'htmlparser2';
 import libmime from 'libmime';
 import { LinkifyIt, REBuilder, type Match as LinkifyMatch } from 'linkify-it';
 import addressparser from 'nodemailer/lib/addressparser';
 import { parseListValue } from './list-header.js';
 import { Transform } from 'node:stream';
 import type { TransformCallback } from 'node:stream';
+import htmlVendor from './html.cjs';
 import tlds from './tlds.cjs';
 import StreamHash from './stream-hash.js';
 import { decodeAddresses, formatAddressesHTML, formatAddressesText } from './address-header.js';
@@ -26,6 +25,8 @@ import type {
     MessageText,
     Otp
 } from './types.js';
+
+const { htmlToText, HtmlParser } = htmlVendor;
 
 const { Splitter, ChunkedPassthrough } = mailsplit;
 

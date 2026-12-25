@@ -8,12 +8,15 @@
 //    same shape the pre-TypeScript CommonJS sources had:
 //    require('mailparser/lib/mail-parser') is the MailParser class and
 //    require('mailparser/lib/simple-parser') the simpleParser function.
+// 3. Bundles the HTML packages into dist/vendor/html.cjs (scripts/bundle-vendor.js), which both
+//    builds load as ./html.cjs, the published counterpart of src/html.cjs.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bundleVendor } from './bundle-vendor.js';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,10 +106,13 @@ function build() {
 
     applyCjsInterop(path.join(root, 'dist', 'cjs'));
 
-    // Hand-written CommonJS helpers that tsc does not copy, see src/tlds.cjs
+    // CommonJS helpers that tsc does not write, see src/tlds.cjs and src/html.cjs
     for (const format of ['esm', 'cjs']) {
         fs.copyFileSync(path.join(root, 'src', 'tlds.cjs'), path.join(root, 'dist', format, 'tlds.cjs'));
+        fs.writeFileSync(path.join(root, 'dist', format, 'html.cjs'), "'use strict';\n\nmodule.exports = require('../vendor/html.cjs');\n");
     }
+
+    bundleVendor(root);
 }
 
 build();

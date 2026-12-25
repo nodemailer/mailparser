@@ -34,12 +34,21 @@ The layout follows `../nodemailer` and `../imapflow`.
   `Headers`, `HeaderValue`, `AddressObject` and the rest). Keep them accurate to what
   the code produces; the names follow the old `@types/mailparser` where that cost nothing
 - `src/vendor-types.d.ts` - Minimal ambient declarations for the runtime dependencies
-  that ship without types (`he`, `html-to-text`, `punycode.js`). Nothing
+  that ship without types (`he`, `punycode.js`). Nothing
   from them may reach the public declarations (`test/package/package-test.ts` checks)
 - `src/tlds.cjs` (+ `src/tlds.d.cts`) - Hand-written CommonJS file that loads the `tlds`
   list. The package ships it as `index.json`, which an ES module can only import with an
   import attribute that Node 20 before 20.10 does not parse, so both builds go through
   this file; `scripts/build.js` copies it into `dist/esm` and `dist/cjs`
+- `src/html.cjs` (+ `src/html.d.cts`) - Loads `html-to-text` and the `htmlparser2` parser. Sources
+  and tests use the installed devDependencies through it; the published package gets
+  `dist/vendor/html.cjs` instead, which `scripts/bundle-vendor.js` compiles from it with
+  everything it loads. The bundle exists because the denial of service fixes of `domutils` are
+  only in 4.1 and later, an ES module, which the `domutils` override puts under both packages.
+  `dist/vendor/html.packages.json` and `html.LICENSES.txt` list what is inside;
+  `npm run check:vendor` (part of `npm run update`, and a CI step) asks the npm registry for
+  advisories on exactly those versions, as `npm audit` can not see them where mailparser is
+  installed
 - `scripts/build.js` - The build: runs `tsc` with `tsconfig.esm.json` and
   `tsconfig.cjs.json`, writes a `package.json` with the module format into each output
   directory, copies `src/tlds.cjs`, and applies the CommonJS interop (below)
@@ -102,8 +111,8 @@ grows named runtime exports, so keep `mail-parser.ts`, `simple-parser.ts` and
 - **HTML**: `html-to-text`, `htmlparser2`, `he`, `linkify-it`, `tlds`. `htmlparser2` is the parser
   `html-to-text` builds its document with, and the nesting depth check that runs before a
   conversion counts with that same parser (`exceedsHtmlNestingDepth()`), never with tag rules
-  of its own. Keep the direct dependency on the version `html-to-text` resolves, so both use
-  one copy
+  of its own. Both are devDependencies, bundled into `dist/vendor/html.cjs` (above). Keep
+  `htmlparser2` on the version `html-to-text` resolves, so both use one copy
 
 ## Development Commands
 

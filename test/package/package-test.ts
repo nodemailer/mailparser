@@ -45,6 +45,7 @@ describe('Built package', { timeout: 120 * 1000, skip: hasDist ? false : 'dist/ 
                 assert.ok(fs.existsSync(path.join(root, 'dist', format, file + '.d.ts')), `${format}/${file}.d.ts`);
             }
             assert.ok(fs.existsSync(path.join(root, 'dist', format, 'tlds.cjs')), `${format}/tlds.cjs`);
+            assert.ok(fs.existsSync(path.join(root, 'dist', format, 'html.cjs')), `${format}/html.cjs`);
         }
         assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'dist', 'esm', 'package.json'), 'utf8')), { type: 'module' });
         assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'dist', 'cjs', 'package.json'), 'utf8')), { type: 'commonjs' });
@@ -78,9 +79,14 @@ describe('Built package', { timeout: 120 * 1000, skip: hasDist ? false : 'dist/ 
             'dist/cjs/index.d.ts',
             'dist/cjs/mail-parser.js',
             'dist/cjs/tlds.cjs',
+            'dist/cjs/html.cjs',
+            'dist/vendor/html.cjs',
+            'dist/vendor/html.LICENSES.txt',
+            'dist/vendor/html.packages.json',
             'dist/cjs/package.json',
             'dist/esm/index.js',
             'dist/esm/tlds.cjs',
+            'dist/esm/html.cjs',
             'dist/esm/package.json'
         ]) {
             assert.ok(files.includes(required), `${required} is packed`);
@@ -88,6 +94,37 @@ describe('Built package', { timeout: 120 * 1000, skip: hasDist ? false : 'dist/ 
         for (const file of files) {
             assert.ok(!/^(src|test|scripts|bench|examples|coverage)\//.test(file), `${file} must not be packed`);
         }
+    });
+
+    it('bundles the HTML packages with the fixed domutils, and loads nothing outside the bundle', () => {
+        const bundled: { name: string; version: string }[] = JSON.parse(fs.readFileSync(path.join(root, 'dist', 'vendor', 'html.packages.json'), 'utf8'));
+        const versions = (name: string) => bundled.filter(entry => entry.name === name).map(entry => entry.version);
+        assert.equal(versions('html-to-text').length, 1);
+        assert.equal(versions('htmlparser2').length, 1, 'the depth check and the converter share one parser');
+        // 4.1.0 is the first release with the fixes of CVE-2026-145164 and CVE-2026-145165
+        assert.deepEqual(
+            versions('domutils')
+                .map(version => version.split('.').slice(0, 2).map(Number))
+                .map(([major, minor]) => major > 4 || (major === 4 && minor >= 1)),
+            [true]
+        );
+
+        const source = fs.readFileSync(path.join(root, 'dist', 'vendor', 'html.cjs'), 'utf8');
+        const external = [...source.matchAll(/\brequire\("([^"]+)"\)/g)].map(match => match[1]).filter(name => !name.startsWith('node:'));
+        assert.deepEqual(external, []);
+        for (const name of ['html-to-text', 'htmlparser2']) {
+            assert.ok(!(name in pkg.dependencies), `${name} is bundled, not installed`);
+        }
+    });
+
+    it('converts HTML with the bundle as with the installed packages', () => {
+        const installed = require(path.join(root, 'src', 'html.cjs'));
+        const bundled = require(path.join(root, 'dist', 'vendor', 'html.cjs'));
+        const html = `<h1>Title &amp; more</h1><p>One<br>two <a href="https://example.com/?a=1&amp;b=2">link</a></p>
+            <ul><li>first<li>second</ul><table><tr><td>a</td><td>b</td></tr></table><img src="x.png" alt="pic"><!-- no --><p>unclosed <b>bold`;
+        const text = bundled.htmlToText(html);
+        assert.match(text, /TITLE & MORE/);
+        assert.equal(text, installed.htmlToText(html));
     });
 
     describe('CommonJS build', () => {

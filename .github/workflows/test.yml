@@ -36,3 +36,5 @@ jobs:
             # the package; Node 20 has no such flag to set
             - run: npm run test:cjs
               if: matrix.node != '20.x'
+            # the packages compiled into dist/vendor are invisible to npm audit where mailparser is installed
+            - run: npm run check:vendor

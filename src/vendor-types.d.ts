@@ -17,7 +17,3 @@ declare module 'punycode.js' {
     };
     export default punycode;
 }
-
-declare module 'html-to-text' {
-    export function htmlToText(html: string, options?: { limits?: { maxDepth?: number } }): string;
-}
