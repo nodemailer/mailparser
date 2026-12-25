@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.11](https://github.com/nodemailer/mailparser/compare/v3.15.10...v3.15.11) (2026-12-25)
+
+
+### Bug Fixes
+
+* bundle the HTML packages with the domutils fix for CVE-2026-145164 and CVE-2026-145165 ([cdd1975](https://github.com/nodemailer/mailparser/commit/cdd1975c2994861780a9112cd98cad9a1816cb64))
+
 ## [3.15.10](https://github.com/nodemailer/mailparser/compare/v3.15.9...v3.15.10) (2026-12-23)
 
 
