@@ -23,12 +23,16 @@ ES modules in `dist/esm/` and CommonJS in `dist/cjs/`, each with type declaratio
 Both `require('mailparser')` and `import { simpleParser } from 'mailparser'` work.
 The layout follows `../nodemailer` and `../imapflow`.
 
-- `src/index.ts` - Public entry point. Named exports `MailParser`, `simpleParser` and
-  `parseAddressHeader`, the public types, and a default export object with all three
+- `src/index.ts` - Public entry point. Named exports `MailParser`, `simpleParser`,
+  `parseAddressHeader` and `parseOtpToken`, the public types, and a default export object
+  with all four
 - `src/address-header.ts` - `parseAddressHeader()` and the address decoding and formatting
   helpers `MailParser` uses for its own address headers (the helpers are `@internal`)
 - `src/list-header.ts` - Parses the `List-*` headers. Their URLs and identifiers are no addresses, so
   `addressparser` must not be used for them
+- `src/otp-token.ts` - `parseOtpToken()`, the strict parser for the `OTP-Token` header
+  (draft-goto-otp-token-01, an RFC 9651 structured field). `MailParser` sets `otp` from the
+  header of the message itself, never of a MIME part; more than one header means none
 - `src/types.ts` - The public option and result types (`MailParserOptions`,
   `SimpleParserOptions`, `ParsedMail`, `Attachment`, `AttachmentStream`, `MessageText`,
   `Headers`, `HeaderValue`, `AddressObject` and the rest). Keep them accurate to what
@@ -51,7 +55,8 @@ The layout follows `../nodemailer` and `../imapflow`.
   installed
 - `scripts/build.js` - The build: runs `tsc` with `tsconfig.esm.json` and
   `tsconfig.cjs.json`, writes a `package.json` with the module format into each output
-  directory, copies `src/tlds.cjs`, and applies the CommonJS interop (below)
+  directory, copies `src/tlds.cjs`, applies the CommonJS interop (below), and bundles the HTML
+  packages into `dist/vendor/` (`scripts/bundle-vendor.js`)
 - `dist/` - Build output, gitignored; it is what gets published to npm (`files`)
 - `/test` - `node:test` suites (`*-test.ts`, run through tsx against `src/`) and `.eml`
   fixtures. `test/package/` checks the built `dist/` output: the exports map, the module
@@ -70,7 +75,7 @@ The layout follows `../nodemailer` and `../imapflow`.
 maps the same deep paths for consumers on the legacy node10 resolution. Never drop one.
 
 The CommonJS build keeps the pre-TypeScript shapes: `require('mailparser')` is an object
-whose enumerable keys are `MailParser`, `simpleParser` and `parseAddressHeader` (its `default` is a
+whose enumerable keys are `MailParser`, `simpleParser`, `parseAddressHeader` and `parseOtpToken` (its `default` is a
 non-enumerable alias of the module itself), and the `lib/*` paths return the class or
 function directly (`module.exports = exports.default`, with a non-enumerable `.default`).
 `scripts/build.js` does that rewrite and fails the build if a default-export module also
@@ -131,7 +136,8 @@ npm run update                            # Upgrade dependencies (ncu -u), reins
 ```
 
 `npm test` does not lint. CI runs `npm run lint`, `npm run format:check`,
-`npm test` and `npm run test:cjs` as separate steps, so run all of them before committing.
+`npm test`, `npm run test:cjs` and `npm run check:vendor` (needs network access) as separate
+steps, so run all of them before committing.
 
 ## Testing
 
@@ -143,8 +149,8 @@ npm run update                            # Upgrade dependencies (ncu -u), reins
   annotation is required: `t.assert` assertion signatures need an explicitly typed `t`.
 - Parse results in the behavioural tests are typed `any` on purpose; the public types are
   covered by the consumer type-checks in `test/package/package-test.ts`.
-- `test/simple-parser-test.ts` and `test/issue-221-test.ts` load the native `iconv`
-  devDependency to exercise the `Iconv` option (declared in `test/types/iconv.d.ts`).
+- `test/simple-parser-test.ts`, `test/issue-221-test.ts` and `test/body-charset-test.ts` load
+  the native `iconv` devDependency to exercise the `Iconv` option (declared in `test/types/iconv.d.ts`).
   It is test-only and never ships.
 - Test inputs are real and adversarial `.eml` files under `test/fixtures/`. When
   fixing a parser bug, add a fixture that reproduces it plus a regression test,
@@ -159,10 +165,12 @@ npm run update                            # Upgrade dependencies (ncu -u), reins
 
 ## Architecture Notes
 
-- `MailParser` is a `Transform`: raw bytes are written in, parsed objects
-  (`headers`, `data` for text/html, `attachment` for files) are emitted as events
-  and as readable objects. It chains `@zone-eu/mailsplit` splitters with per-node
-  decoders (`IconvDecoder`, `FlowedDecoder`, `StreamHash`).
+- `MailParser` is a `Transform`: raw bytes are written in, `headers` and `headerLines` are
+  emitted as events, and the content comes out as readable (`data`) objects: one with
+  `type: 'attachment'` per file, and one with `type: 'text'` for the text and HTML at the end.
+  It chains a `@zone-eu/mailsplit` splitter with per-node streams (libmime's
+  `createDecodeStream()`, or `IconvDecoder` with the `Iconv` option, mailsplit's
+  `FlowedDecoder`, and `StreamHash`).
 - Attachments are streamed, not buffered, so large attachments do not blow up
   memory. `simpleParser` is the exception - it intentionally collects everything
   into one object for convenience.
@@ -174,11 +182,12 @@ npm run update                            # Upgrade dependencies (ncu -u), reins
 
 mailparser is bundled into single-file executables with **[@yao-pkg/pkg]
 (https://github.com/yao-pkg/pkg)** by downstream projects (e.g. EmailEngine).
-`pkg` snapshots a CommonJS `require()` graph and cannot load ES modules. Two rules
-follow:
+`pkg` snapshots a CommonJS `require()` graph and cannot load ES modules, which is the
+reason for the second rule below. The Node.js minimum is this package's own, EmailEngine
+itself needs Node 22.19 or newer:
 
 - **Node.js 20 is the minimum supported version.** Runtime code, tests and tooling
-  must work on Node 20, 22 and 24.
+  must work on Node 20, 22, 24 and latest.
 - **The package and its entire runtime dependency tree must be genuinely
   CommonJS-loadable**, with `require(esm)` switched off. Node 22+ (and 20.19) load
   ES modules through `require()` by default, which hides an ESM-only dependency
@@ -191,8 +200,9 @@ What that means in practice:
   CommonJS build in `dist/cjs` (no wrapper around a dynamic `import()`). `main`,
   `types` and every `require` condition of the exports map point there. Do not use
   `import.meta`, top-level `await` or dynamic `import()` in `src/`: the CommonJS build
-  has to run the same code. Runtime dependencies are imported as default imports
-  (`import he from 'he'`), which works for CommonJS packages in both builds.
+  has to run the same code. CommonJS runtime dependencies are imported as default imports
+  (`import he from 'he'`), which works in both builds; `linkify-it` ships both formats and is
+  imported by name.
 - ESLint uses the shared flat config (`eslint.config.js`, the same as
   `../pubface/eslint.config.js`; `src/` also gets the type-aware rules). Keep it
   identical to the other Postal Systems / Nodemailer packages; repo-specific overrides
@@ -207,7 +217,7 @@ What that means in practice:
   CommonJS entry and every exported path with `NODE_OPTIONS=--no-experimental-require-module`
   and parses a message through every runtime dependency, so any ES module reached
   through `require()` fails with `ERR_REQUIRE_ESM`. CI runs it on Node 22, 24 and
-  latest (Node 20 has no such flag).
+  latest.
 - pkg follows `require()` of the package root, but its static tracer does not read an
   exports map, so a binary whose only reference is a deep path
   (`require('mailparser/lib/simple-parser')`) leaves `dist/` out. Requiring
@@ -215,8 +225,8 @@ What that means in practice:
 
 ## Dependency Maintenance
 
-- `npm run update` runs `npm-check-updates` (`ncu -u`, configured via `.ncurc.cjs`),
-  wipes `node_modules`/`package-lock.json`, and reinstalls. `.ncurc.cjs` has
+- `npm run update` wipes `node_modules`/`package-lock.json`, runs `npm-check-updates`
+  (`ncu -u`, configured via `.ncurc.cjs`), reinstalls, and runs `npm run check:vendor`. `.ncurc.cjs` has
   `upgrade: true`, so even a bare `ncu` rewrites `package.json` - run it
   deliberately.
 - The `reject` list in `.ncurc.cjs` exists to keep ESM-only releases out (see
