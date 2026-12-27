@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.15](https://github.com/nodemailer/mailparser/compare/v3.15.14...v3.15.15) (2026-12-27)
+
+
+### Bug Fixes
+
+* update nodemailer to 11.4.1 ([9750621](https://github.com/nodemailer/mailparser/commit/9750621d42f7e9f9d07026e00c9e1c5ba8999845))
+
 ## [3.15.14](https://github.com/nodemailer/mailparser/compare/v3.15.13...v3.15.14) (2026-12-26)
 
 
