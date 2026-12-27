@@ -628,3 +628,18 @@ test('an attachment without the empty line after its headers is found', async (t
         );
     });
 });
+
+describe('address headers', () => {
+    it('a long address of combining marks does not block the process', async (t: TestContext) => {
+        // normalize() sorts such a run in quadratic time, 600 KB of it took about 30 seconds
+        let start = Date.now();
+        let mail = await simpleParser('From: <a@' + '\u0301\u0316'.repeat(150 * 1024) + '.test>\r\n\r\nx');
+        t.assert.strictEqual(mail.text?.trim(), 'x');
+        t.assert.ok(Date.now() - start < 5000, 'parsed in linear time');
+    });
+
+    it('a name that repeats the address in single quotes keeps the address', async (t: TestContext) => {
+        let mail = await simpleParser("From: 'user@example.com' <user@example.com>\r\n\r\nx");
+        t.assert.strictEqual(mail.from?.value[0].address, 'user@example.com');
+    });
+});
