@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.15.16](https://github.com/nodemailer/mailparser/compare/v3.15.15...v3.15.16) (2026-12-28)
+
+
+### Bug Fixes
+
+* find the images of cid: links in one pass over the attachments ([e61624f](https://github.com/nodemailer/mailparser/commit/e61624fbd6454b58cba3bc3a8dc6d3727396d815))
+
 ## [3.15.15](https://github.com/nodemailer/mailparser/compare/v3.15.14...v3.15.15) (2026-12-27)
 
 
