@@ -7,6 +7,25 @@ import type { AddressObject, EmailAddress, ParseAddressHeaderOptions } from './t
 // An RFC 2047 encoded word
 const ENCODED_WORD = /[=]\?[^?]+\?[BbQq]\?[^?]*\?[=]/;
 
+// RFC 1035 2.3.4 allows 255 octets on the wire, which is 253 characters in text form
+const MAX_DOMAIN_LENGTH = 253;
+
+/**
+ * Converts the punycode labels of a domain name to Unicode. Anything too long to be a domain name
+ * is returned as is, the time the conversion takes grows with the square of the length.
+ */
+function domainToUnicode(domain: string): string {
+    if (domain.length > MAX_DOMAIN_LENGTH) {
+        return domain;
+    }
+    try {
+        return punycode.toUnicode(domain);
+    } catch {
+        // Not a valid punycode string; keep as is
+        return domain;
+    }
+}
+
 /**
  * Decodes the addresses addressparser produced, in place: encoded words in display names, an
  * internationalized (punycode) domain, and the members of a group.
@@ -44,13 +63,8 @@ export function decodeAddresses(addresses: EmailAddress[], decoder: { decodeWord
             }
         }
         if (decodePunycode && address.address && /@xn--/.test(address.address)) {
-            try {
-                address.address =
-                    address.address.slice(0, address.address.lastIndexOf('@') + 1) +
-                    punycode.toUnicode(address.address.slice(address.address.lastIndexOf('@') + 1));
-            } catch {
-                // Not a valid punycode string; keep as is
-            }
+            let domainStart = address.address.lastIndexOf('@') + 1;
+            address.address = address.address.slice(0, domainStart) + domainToUnicode(address.address.slice(domainStart));
         }
         if (address.group) {
             decodeAddresses(address.group, decoder, decodePunycode);

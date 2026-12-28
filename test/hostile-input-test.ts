@@ -717,3 +717,15 @@ describe('address headers', () => {
         t.assert.strictEqual(mail.from?.value[0].address, 'user@example.com');
     });
 });
+
+test('A domain that is too long to be one is not decoded from punycode', async (t: TestContext) => {
+    // decoding takes time that grows with the square of the length, some ten seconds for this one
+    let domain = `xn--${'a'.repeat(300 * 1024)}-${'a'.repeat(300 * 1024)}`;
+    let started = Date.now();
+    let mail = await simpleParser(`From: a@${domain}\r\nTo: b@xn--bcher-kva.example\r\n\r\nbody`);
+    let elapsed = Date.now() - started;
+
+    t.assert.ok(mail.from!.value[0].address === `a@${domain}`);
+    t.assert.strictEqual([mail.to!].flat()[0].value[0].address, 'b@bücher.example');
+    t.assert.ok(elapsed < 5000, `took ${elapsed}ms`);
+});
