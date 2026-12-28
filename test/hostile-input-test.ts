@@ -68,6 +68,80 @@ describe('cid inlining', () => {
         });
     });
 
+    it('finding the images takes one pass over the attachments, however many links there are', async (t: TestContext) => {
+        // 990 attachments and 100000 links used to be 99 million comparisons in one go
+        let message = ['Content-Type: multipart/related; boundary=rel', '', '--rel', 'Content-Type: text/html', ''];
+        message.push('<img src="cid:missing"><img src="cid:img7">'.repeat(500));
+        for (let i = 0; i < 20; i++) {
+            message.push('--rel', 'Content-Type: image/png', `Content-ID: <img${i}>`, '', 'x');
+        }
+        message.push('--rel--', '');
+
+        let parser = new MailParser();
+        parser.on('data', data => {
+            if (data.type === 'attachment') {
+                data.content.resume();
+                data.release?.();
+            }
+        });
+        await new Promise((resolve, reject) => {
+            parser.on('end', resolve);
+            parser.on('error', reject);
+            parser.end(message.join('\r\n'));
+        });
+
+        let reads = 0;
+        for (let attachment of parser.attachmentList) {
+            let cid = attachment.cid;
+            Object.defineProperty(attachment, 'cid', {
+                get: () => {
+                    reads++;
+                    return cid;
+                }
+            });
+        }
+        let html = await new Promise((resolve, reject) => {
+            parser.updateImageLinks(
+                (attachment, callback) => callback(null, 'replaced'),
+                (err, result) => (err ? reject(err) : resolve(result))
+            );
+        });
+
+        t.assert.strictEqual(countOf(html as string, 'replaced'), 500);
+        t.assert.strictEqual(countOf(html as string, 'cid:missing'), 500);
+        t.assert.ok(reads <= 20 * 5, `${reads} reads of a Content-ID for 20 attachments`);
+    });
+
+    it('a Content-ID used twice means its first image, and replacements follow the HTML', async (t: TestContext) => {
+        let part = (type: string, cid: string, filename: string) => ['--rel', `Content-Type: ${type}; name=${filename}`, `Content-ID: <${cid}>`, '', 'x'];
+        let message = [
+            ...['Content-Type: multipart/related; boundary=rel', '', '--rel', 'Content-Type: text/html', ''],
+            '<img src="cid:b"><img src="cid:a"><img src="cid:b"><a href="cid:doc">x</a>',
+            ...part('application/pdf', 'a', 'not-an-image.pdf'),
+            ...part('image/png', 'a', 'first-a.png'),
+            ...part('image/png', 'a', 'second-a.png'),
+            ...part('image/png', 'b', 'b.png'),
+            ...part('application/pdf', 'doc', 'doc.pdf'),
+            ...['--rel--', '']
+        ];
+        let parser = new MailParser();
+        parser.on('data', data => data.type === 'attachment' && (data.content.resume(), data.release?.()));
+        await new Promise(resolve => parser.on('end', resolve).end(message.join('\r\n')));
+
+        let asked: unknown[] = [];
+        let html = await new Promise((resolve, reject) =>
+            parser.updateImageLinks(
+                (attachment, callback) => {
+                    asked.push(attachment.filename);
+                    callback(null, `new:${attachment.filename}`);
+                },
+                (err, result) => (err ? reject(err) : resolve(result))
+            )
+        );
+        t.assert.deepStrictEqual(asked, ['b.png', 'first-a.png']);
+        t.assert.strictEqual(html, '<img src="new:b.png"><img src="new:first-a.png"><img src="new:b.png"><a href="cid:doc">x</a>');
+    });
+
     it('a failing replacement is reported to the callback', (t: TestContext, done) => {
         let parser: any = new MailParser();
         parser.on('data', (data: any) => {

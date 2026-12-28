@@ -1262,17 +1262,23 @@ class MailParser extends Transform {
             return done(null, html);
         }
 
-        html.replace(/\bcid:([^'"\s]{1,256})/g, (match, cid: string) => {
-            for (let i = 0, len = this.attachmentList.length; i < len; i++) {
-                if (this.attachmentList[i].cid === cid && /^image\/[\w]+$/i.test(this.attachmentList[i].contentType)) {
-                    cids.set(cid, {
-                        attachment: this.attachmentList[i]
-                    });
-                    break;
-                }
+        // The first image attachment of each Content-ID. Looked up by its id, because a message chooses
+        // both the number of attachments and the number of links, and going through the list for every
+        // link blocks the event loop for their product
+        let images = new Map<string, AttachmentStream>();
+        for (let attachment of this.attachmentList) {
+            if (attachment.cid && !images.has(attachment.cid) && /^image\/[\w]+$/i.test(attachment.contentType)) {
+                images.set(attachment.cid, attachment);
             }
-            return match;
-        });
+        }
+
+        // in the order the HTML refers to them, which is the order of the callbacks
+        for (let [, cid] of html.matchAll(/\bcid:([^'"\s]{1,256})/g)) {
+            let attachment = images.get(cid);
+            if (attachment && !cids.has(cid)) {
+                cids.set(cid, { attachment });
+            }
+        }
 
         let cidList: Array<{ attachment: AttachmentStream; url?: string }> = [];
         cids.forEach(entry => {
