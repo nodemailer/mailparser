@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.15.17](https://github.com/nodemailer/mailparser/compare/v3.15.16...v3.15.17) (2026-12-29)
+
+
+### Bug Fixes
+
+* do not decode punycode domains that are too long to be one ([#499](https://github.com/nodemailer/mailparser/issues/499)) ([d0faac5](https://github.com/nodemailer/mailparser/commit/d0faac5612cfe1b5ca55d30deefd7e419df4c9a0))
+* update dependencies ([afffbb9](https://github.com/nodemailer/mailparser/commit/afffbb9183a72b8814b29aa4950c8a72f9007825))
+
 ## [3.15.16](https://github.com/nodemailer/mailparser/compare/v3.15.15...v3.15.16) (2026-12-28)
 
 
