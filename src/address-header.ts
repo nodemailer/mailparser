@@ -19,7 +19,14 @@ function domainToUnicode(domain: string): string {
         return domain;
     }
     try {
-        return punycode.toUnicode(domain);
+        // DNS labels are case-insensitive, but the decoder only recognizes a lowercase
+        // "xn--" prefix, so an uppercase label is lowercased before it is decoded
+        return punycode.toUnicode(
+            domain
+                .split('.')
+                .map(label => (/^xn--/i.test(label) ? label.toLowerCase() : label))
+                .join('.')
+        );
     } catch {
         // Not a valid punycode string; keep as is
         return domain;
@@ -62,9 +69,13 @@ export function decodeAddresses(addresses: EmailAddress[], decoder: { decodeWord
                 address.address = '';
             }
         }
-        if (decodePunycode && address.address && /@xn--/.test(address.address)) {
+        if (decodePunycode && address.address) {
             let domainStart = address.address.lastIndexOf('@') + 1;
-            address.address = address.address.slice(0, domainStart) + domainToUnicode(address.address.slice(domainStart));
+            let domain = address.address.slice(domainStart);
+            // a punycode label can sit anywhere in the domain, not only right after the "@"
+            if (/(^|\.)xn--/i.test(domain)) {
+                address.address = address.address.slice(0, domainStart) + domainToUnicode(domain);
+            }
         }
         if (address.group) {
             decodeAddresses(address.group, decoder, decodePunycode);

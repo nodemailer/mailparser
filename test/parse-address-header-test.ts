@@ -58,6 +58,15 @@ describe('parseAddressHeader', () => {
         assert.match(parsed.html, /mailto:info@m&#xFC;nchen\.example/);
     });
 
+    it('decodes punycode labels anywhere in the domain, in any case', () => {
+        let parsed = parseAddressHeader('a@mail.xn--mnchen-3ya.de, b@XN--MNCHEN-3YA.DE, c@Mail.Xn--Mnchen-3ya.de');
+        assert.deepEqual(parsed.value, [
+            { address: 'a@mail.m\u00fcnchen.de', name: '' },
+            { address: 'b@m\u00fcnchen.DE', name: '' },
+            { address: 'c@Mail.m\u00fcnchen.de', name: '' }
+        ]);
+    });
+
     it('parses groups and decodes their members', () => {
         let parsed = parseAddressHeader(
             '=?utf-8?Q?T=C3=B6=C3=B6?=: a@xn--mnchen-3ya.example, =?utf-8?Q?B=C3=B5?= <b@example.com>;, Undisclosed recipients:;, c@example.com'
