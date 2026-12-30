@@ -113,7 +113,7 @@
         "iconv": "3.0.1",
         "iconv-lite": "0.7.4",
         "prettier": "3.10.3",
-        "tsx": "4.23.16",
+        "tsx": "4.23.18",
         "typescript": "6.0.3",
         "typescript-eslint": "8.79.0"
     },
